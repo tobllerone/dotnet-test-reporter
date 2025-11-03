@@ -89,3 +89,10 @@ jobs:
           results-path: ./files/**/test_result.trx
           allow-failed-tests: true
           show-test-output: false
+      - name: Test - Pull Request Check
+        uses: ./
+        with:
+          github-token: ${{ github.token }}
+          comment-title: Test - Pull Request Check
+          results-path: ./files/success/*
+          pull-request-check: true
