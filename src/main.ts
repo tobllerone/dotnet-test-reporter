@@ -1,8 +1,9 @@
 import { processTestResults } from './results';
 import { processTestCoverage } from './coverage';
-import { getInputs, publishComment, setFailed, setSummary } from './utils';
+import { getInputs, publishComment, setFailed, setSummary, createTestStatusCheck, createCoverageStatusCheck } from './utils';
 import { formatChangedFileCoverageMarkdown, formatCoverageMarkdown, formatResultMarkdown } from './formatting/markdown';
 import { formatCoverageHtml, formatResultHtml, formatTitleHtml } from './formatting/html';
+import type { ICoverage } from './data';
 
 const run = async (): Promise<void> => {
   try {
@@ -18,7 +19,8 @@ const run = async (): Promise<void> => {
       changedFilesAndLineNumbers,
       showFailedTestsOnly,
       showTestOutput,
-      serverUrl
+      serverUrl,
+      pullRequestCheck
     } = getInputs();
 
     let comment = '';
@@ -28,8 +30,9 @@ const run = async (): Promise<void> => {
     comment += formatResultMarkdown(testResult);
     summary += formatResultHtml(testResult, showFailedTestsOnly, showTestOutput);
 
+    let testCoverage: ICoverage | null = null;
     if (coveragePath) {
-      const testCoverage = await processTestCoverage(coveragePath, coverageType, coverageThreshold, changedFilesAndLineNumbers);
+      testCoverage = await processTestCoverage(coveragePath, coverageType, coverageThreshold, changedFilesAndLineNumbers);
       comment += testCoverage ? formatCoverageMarkdown(testCoverage, coverageThreshold) : '';
       summary += testCoverage ? formatCoverageHtml(testCoverage) : '';
       if (testCoverage) {
@@ -45,6 +48,15 @@ const run = async (): Promise<void> => {
 
     await setSummary(summary);
     await publishComment(token, serverUrl, title, comment, postNewComment);
+
+    // Create status checks if enabled
+    if (pullRequestCheck) {
+      await createTestStatusCheck(token, testResult, title);
+      
+      if (testCoverage) {
+        await createCoverageStatusCheck(token, testCoverage, coverageThreshold, title);
+      }
+    }
   } catch (error) {
     setFailed((error as Error).message);
   }
